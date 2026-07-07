@@ -29,7 +29,7 @@ For a solo builder-owner in 2026 the decision criteria are: (a) how fast can I a
 └───────────────┬──────────────────────────────┘
                 │ depends on ▼   (never upward)
 ┌──────────────────────────────────────────────┐
-│ KeelKit (one local SPM package, 5 targets)   │
+│ KeelKit (one local SPM package, 6 targets)   │
 │  KeelStoreLive ─▶ KeelStore ─▶ KeelDomain    │
 │  KeelSearch ────▶ KeelDomain                 │
 │  KeelExport ────▶ KeelDomain, KeelStore      │
@@ -45,37 +45,42 @@ For a solo builder-owner in 2026 the decision criteria are: (a) how fast can I a
 
 ### 1.3 SPM local package vs single target — decision for a solo dev
 
-**One local package (`KeelKit`) with five library targets; all SwiftUI stays in the app target.** Rationale:
+**One local package (`KeelKit`) with six library targets; all SwiftUI stays in the app target.** Rationale:
 
 - The package boundary makes the dependency rule *compile-time enforced* (a view physically cannot import GRDB), and `swift test` on the package runs in seconds without booting an app.
 - Putting **views** in packages is where solo devs drown: `public` inits everywhere, resource-bundle fiddling, cross-module previews. Not worth it. Views live in the app target under folder discipline; move them only if incremental builds ever hurt (they won't at this size).
-- Do **not** create ten micro-packages per feature. Five targets is the ceiling until proven otherwise.
+- Do **not** create ten micro-packages per feature. Six targets is the ceiling until proven otherwise.
 
 ### 1.4 The store seam
 
-A handful of protocols grouped by domain area — *not* one repository per entity (14 protocols is ceremony), *not* one god-protocol (untestable blob):
+A handful of protocols grouped by domain area — *not* one repository per entity (16 protocols is ceremony), *not* one god-protocol (untestable blob). **Seams follow the same additive discipline as the schema ([03 §0](03-data-model.md)): a protocol ships in the release that ships its tables**, so v0.1 defines exactly three plus the change stream:
 
 ```swift
-// KeelStore
+// KeelStore — v0.1
 public protocol TodoStore: Sendable {
     func todos(_ query: TodoQuery) async throws -> [Todo]   // TodoQuery: status, project, tag, date window, staleness
     func save(_ todo: Todo) async throws
     func delete(_ id: Todo.ID) async throws
 }
-public protocol ProjectStore: Sendable  { /* projects */ }
-public protocol NoteStore: Sendable     { /* notes + links + backlinks(for:) */ }
-public protocol TrackingStore: Sendable { /* TimeEntry (timers + manual entries) */ }
-public protocol LibraryStore: Sendable  { /* Book, Podcast, PodcastEpisode — post-MVP */ }
-public protocol PracticeStore: Sendable { /* Review, Goal, DopamineFast */ }
+public protocol ProjectStore: Sendable  { /* projects (a label in v0.1: 3 methods) */ }
+public protocol TrackingStore: Sendable { /* TimeEntry (timers = entries) + the Day ledger */ }
 
-public typealias AppStore = TodoStore & ProjectStore & NoteStore
-    & TrackingStore & LibraryStore & PracticeStore & ChangeObserving
-
-public enum StoreChange: Sendable { case todos, projects, notes, tracking, library, practice }
+public enum StoreChange: Sendable { case todos, projects, tracking, notes, graph, reviews, library }
 public protocol ChangeObserving: Sendable {
     var changes: AsyncStream<StoreChange> { get }
 }
+
+// v1.0 adds:
+public protocol NoteStore: Sendable   { /* notes */ }
+public protocol GraphStore: Sendable  { /* Link rows (ALL endpoints) + Tag/TagAssignment + backlinks(for:) */ }
+public protocol ReviewStore: Sendable { /* weekly/monthly reviews */ }
+// Phase 2 adds LibraryStore (Source) — and others only when their tables ship.
+
+public typealias AppStore = TodoStore & ProjectStore & TrackingStore
+    & NoteStore & GraphStore & ReviewStore & ChangeObserving   // grows per release
 ```
+
+The cross-entity connective tissue (polymorphic `Link` + tags) lives in `GraphStore` regardless of endpoint types — no per-entity link methods.
 
 Feature models fetch on appear and **re-fetch on relevant `StoreChange` events** (debounced). Under GRDB the live implementation backs `changes` with `DatabaseRegionObservation`/`ValueObservation`, so invalidation is precise; at personal scale (thousands of rows, one user, one process) a re-fetch is single-digit milliseconds. Relationships are stored as ids (`projectID: Project.ID?`) in domain structs; the live store maps them to real foreign keys internally. If a screen later genuinely needs row-level live queries, GRDBQuery's `@Query` can be adopted for that screen without disturbing the seam — but start with the simple fetch/refetch pattern everywhere.
 
@@ -111,12 +116,13 @@ Keel.xcworkspace
 └── KeelKit/                       # local SPM package
     ├── Package.swift
     ├── Sources/
-    │   ├── KeelDomain/            # Todo.swift, Project.swift, Note.swift, … Rules/Rollover.swift, Rules/Streaks.swift, Rules/Staleness.swift
+    │   ├── KeelDomain/            # Todo.swift, Project.swift, Day.swift, Note.swift, … Rules/Rollover.swift, Rules/Streaks.swift, Rules/Staleness.swift
     │   ├── KeelStore/             # protocols, TodoQuery.swift, StoreChange.swift, InMemoryStore.swift
     │   ├── KeelStoreLive/         # GRDB: Database.swift, Migrations.swift, records, FTS5 setup
     │   ├── KeelSearch/            # SearchIndex.swift (protocol), FTSIndex.swift, SearchDocument.swift, Indexer.swift (actor)
     │   ├── KeelExport/            # ExportEnvelope.swift, MarkdownVaultExporter.swift, JSONArchiveExporter.swift, CSVTableExporter.swift, JSONArchiveImporter.swift
-    │   └── KeelAnalytics/         # Aggregates.swift (pure: hoursPerDay, byProject, avgSession, streaks)
+    │   └── KeelAnalytics/         # Aggregates.swift (pure: hoursPerDay, byProject, avgSession — merging
+    │                              #   adjacent same-task entries <10 min apart into one session — streaks)
     └── Tests/                     # mirrors Sources; plus StoreContractTests
 ```
 
@@ -124,12 +130,12 @@ Keel.xcworkspace
 
 ## 3. macOS platform capabilities
 
-**Minimum target: macOS 15.** Justification: `@Observable`, mature `MenuBarExtra`, Swift 6 toolchain support (including default-isolation mode), modern window placement APIs. The owner runs current hardware; supporting 13/14 buys nothing. Adopt macOS 26-only API strictly behind `if #available` and only when trivial.
+**Minimum target: macOS 15.** Honest justification: almost nothing here *requires* 15 — `@Observable` and `.inspector` need 14+, `MenuBarExtra` 13+, and Swift 6.2's default-isolation mode is a build setting with no OS floor. macOS 15 is chosen to shed the 14-era SwiftUI bug tail and match the owner's current hardware; the only genuinely 15+ APIs used are modern window-placement ones. Supporting 13/14 buys nothing for an audience of one. Adopt macOS 26-only API strictly behind `if #available` and only when trivial.
 
-- **Global hotkey quick capture.** Use Carbon `RegisterEventHotKey` (sandbox-safe, no Accessibility permission — unlike `NSEvent.addGlobalMonitorForEvents`, which can't consume events and needs Accessibility). Wrap in `HotkeyManager`; or take the one blessed third-party UI dependency, Sindre Sorhus's `KeyboardShortcuts`, which also provides a recorder UI for the Settings pane. Default binding ⌥Space, configurable. The capture surface is a **non-activating `NSPanel`** (`styleMask: [.nonactivatingPanel]`, `level: .floating`, `collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary]`) hosting `CapturePanelView` via `NSHostingView` — appears over any app, works in full-screen Spaces, Return saves to Inbox, Esc dismisses. Managed by `AppDelegate`, not the scene system (SwiftUI still can't do non-activating panels properly). **Login item:** a Settings toggle calling `SMAppService.mainApp.register()` so capture works from cold boot. No separate helper/agent app — the main app is lightweight enough to just run.
+- **Global hotkey quick capture.** Use Carbon `RegisterEventHotKey` (sandbox-safe, no Accessibility permission — unlike `NSEvent.addGlobalMonitorForEvents`, which can't consume events and needs Accessibility). Wrap in `HotkeyManager`; or take the one blessed third-party UI dependency, Sindre Sorhus's `KeyboardShortcuts`, which also provides a recorder UI for the Settings pane. Default binding ⌥Space, configurable — with two documented conflicts: ⌥Space normally types a non-breaking space (registering it removes NBSP typing system-wide; a non-event for most, real for typographic writing), and it is Alfred's famous default (first registrant wins silently) — detect and warn on first run. The capture surface is a **non-activating `NSPanel` subclass** — `styleMask: [.nonactivatingPanel]`, `level: .floating`, `collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary]`, **plus two overrides the parameter list alone won't give you: `canBecomeKey → true` (a borderless panel otherwise refuses key status and the field never accepts typing) and `hidesOnDeactivate = false` (the default `true` hides the panel in exactly its primary use case: being shown while the app is inactive)** — hosting `CapturePanelView` via `NSHostingView`. Appears over any app, works in full-screen Spaces, Return saves to Inbox, Esc dismisses. Managed by `AppDelegate`, not the scene system (SwiftUI still can't do non-activating panels properly). **Login item:** a Settings toggle calling `SMAppService.mainApp.register()` so capture works from cold boot. No separate helper/agent app — the main app is lightweight enough to just run.
 - **Menu bar extra.** SwiftUI `MenuBarExtra` with `.menuBarExtraStyle(.window)`: current timer state (elapsed time in the label), distraction-tick button, stop/switch, "Quick capture" and "Open Keel" actions. `TimerService` is a single `@MainActor @Observable` object shared by main window, menu bar, and notifications — one source of truth for the running session. Write the session-start row to the store *immediately* on start so a crash never loses a session.
 - **Windows/scenes.** One `Window("Keel", id: "main")` — deliberately not `WindowGroup`; a personal dashboard has exactly one main window, and this kills a whole class of state-duplication questions. Plus `Settings` scene and the `MenuBarExtra`. Optional later: a small auxiliary `Window` for a detached focus timer.
-- **Keyboard-first.** Cmd+1…8 switches sidebar sections (`.keyboardShortcut` on sidebar items); `@FocusState` drives list navigation; N = new item in current context; ⌥Space = global capture; Cmd+K = palette; every menu command defined in `Commands` so shortcuts are discoverable in the menu bar.
+- **Keyboard-first.** Cmd+1…9 switches sidebar destinations (`.keyboardShortcut` on sidebar items); `@FocusState` drives list navigation; ⌘N = new item in current context; ⌥Space = global capture; Cmd+K = palette; every menu command defined in `Commands` so shortcuts are discoverable in the menu bar.
 - **Cmd+K palette.** `PaletteModel` merges two sources: a static `[Command]` registry (navigate, start timer, new note, begin review — `struct Command { let title: String; let keywords: [String]; let perform: @MainActor () -> Void }`) and live entity hits from `KeelSearch`. Rendered as an overlay in the main window (not a separate panel — simpler, and the palette is meaningless without the window).
 - **Notifications.** `UNUserNotificationCenter` local notifications only, **all opt-in, none by default**: timer target reached, evening-review reminder, deadline-day reminder. `NotificationScheduler` is a thin `@MainActor` class; no protocol, no abstraction.
 - **Sandbox & privacy posture.** App Sandbox **on**. Entitlements: user-selected file read/write (export/import) and *nothing else* — in particular, ship v1 **without** `com.apple.security.network.client`. The app is then provably incapable of network access; that is the strongest privacy statement available and costs zero code. (The Ollama integration will require adding the network-client entitlement later, even for localhost — accepted, documented in §7.) Distribution: **Developer ID + notarization**, direct download — not the App Store (it's for you; App Store review adds friction for zero benefit, and sandbox-on keeps the option open). Data lives in the sandbox container's `Application Support/Keel/` — one folder containing `keel.sqlite`, the search index, and `Backups/`. Settings gets a "Reveal data folder in Finder" button; Time Machine covers durability, plus auto-backup (§6).
@@ -155,7 +161,7 @@ Background work is limited to exactly three things, each on its own actor or tas
 
 Search is **derived data, always rebuildable** — immune to migration mistakes, cheap to change.
 
-- **What:** every searchable entity is flattened to a `SearchDocument { kind, id, title, body, tagNames, projectName, date }`. Indexed: todos (title + details), notes (title + body), projects (name + outcome + status note), book/podcast notes and quotes, review answers. Not indexed: time entries, raw durations (nobody searches "47 minutes").
+- **What:** every searchable entity is flattened to a `SearchDocument { kind, id, title, body, tagNames, projectName, date }`. Indexed: todos (title + details), notes (title + body), projects (name + outcome + status note), source takeaways, review bodies. Not indexed: time entries, raw durations (nobody searches "47 minutes").
 - **How:** `protocol SearchIndex { func update(_ docs: [SearchDocument]); func remove(ids:); func search(_ query: String) -> [SearchHit]; func rebuildAll(from: AppStore) }`. Implementation: **FTS5 external-content tables in the main GRDB database** (tokenizer `unicode61`, prefix indexes on, BM25 ranking, `snippet()` for excerpts), kept in sync transactionally with writes. The protocol still exists so the index can be rebuilt from scratch or reimplemented without touching callers.
 - **When:** `Indexer` actor subscribes to `StoreChange`, debounces 300 ms, re-indexes changed entities incrementally. Full rebuild on schema-version bump or via a Settings button. A full rebuild of a personal corpus is sub-second; lean on that instead of clever incremental correctness.
 - **Later, cheap:** mirroring items into Core Spotlight (`CSSearchableItem`) so system-wide search finds notes. Not MVP; in-app Cmd+K is the primary surface.
@@ -168,7 +174,7 @@ Search is **derived data, always rebuildable** — immune to migration mistakes,
 
 - **`ExportEnvelope`**: a versioned, `Codable`, full-fidelity snapshot — `{ schemaVersion: Int, exportedAt: Date, todos: [Todo], projects: [Project], … }` — built by reading through the store protocols (persistence-agnostic by construction). All cross-references are UUIDs, so the envelope round-trips relationships. Field-level mapping rules live in [03 §5](03-data-model.md).
 - **Exporters** (each a small struct, no shared protocol needed until a third consumer exists):
-  - `JSONArchiveExporter` / `JSONArchiveImporter` — lossless round-trip. v0.1 includes both; import is what makes it a real backup.
+  - `JSONArchiveExporter` / `JSONArchiveImporter` — lossless round-trip. The exporter ships in v0.1 week 1; the importer lands in v1.0 (import is what upgrades a backup into a restore — until then the SQLite file itself is the restore path).
   - `MarkdownVaultExporter` — a folder tree of `.md` files with YAML front matter (id, type, links, dates), deliberately Obsidian-compatible. This answers "what if I abandon this app" — the honest local-first promise.
   - `CSVTableExporter` — tabular entities only (time entries, todos) for spreadsheet analysis.
 - **Auto-backup:** on app quit and daily, write a `JSONArchive` to `…/Application Support/Keel/Backups/`, rotate the last 14. ~30 lines of code, enormous trust payoff. (The SQLite file itself is also Time Machine-friendly; backups are belt-and-braces.)
@@ -178,7 +184,7 @@ Search is **derived data, always rebuildable** — immune to migration mistakes,
 
 ## 7. Future-proofing — only where a seam is nearly free
 
-- **Local AI (Ollama / on-device models):** exactly one protocol in the app target, nothing more: `protocol AssistantProvider: Sendable { func complete(_ prompt: String) async throws -> String }`. No prompt-template engine, no streaming API, no model picker, no RAG plumbing — all of that is speculation until the first real feature (AI-assisted weekly review summary) exists. The `ExportEnvelope`/Markdown work incidentally provides perfect LLM context serialization for free. When embeddings become real, `sqlite-vec` slots into the existing database ([ADR-001](adr/001-persistence-grdb-sqlite.md)).
+- **Local AI (Ollama / on-device models):** exactly one protocol in the app target, nothing more: `protocol AssistantProvider: Sendable { func complete(_ prompt: String) async throws -> String }`. No prompt-template engine, no streaming API, no model picker, no RAG plumbing — all of that is speculation until the first real feature (AI-assisted weekly review summary) exists. The `ExportEnvelope`/Markdown work incidentally provides perfect LLM context serialization for free. When embeddings become real, `sqlite-vec` joins the existing database — with the caveat that Apple's system SQLite disables runtime extension loading, so it must be compiled into the app and registered via `sqlite3_auto_extension()` before the first connection (or GRDB built against a custom SQLite): a day of build plumbing, not a drop-in ([ADR-001](adr/001-persistence-grdb-sqlite.md)).
 - **EventKit calendar:** **no abstraction now.** The cheap insurance is data hygiene, not protocols: sessions and time entries already store absolute `Date` start/end plus stable UUIDs, which is everything a future two-way sync needs. Add a `CalendarBridge` when the feature is actually built.
 - **Explicitly not abstracted yet:** sync/multi-device (no CRDTs, no tombstones, no "sync-ready" schema — UUID ids are sufficient insurance), iOS port (the package split gives domain portability for free; do not add `#if os` today), theming engine, plugin system, notification abstraction, analytics/telemetry (there is none, ever, by design).
 

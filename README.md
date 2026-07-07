@@ -36,6 +36,6 @@ An execution engine with a memory. Tasks, projects, notes, reading, and focus ti
 
 - **Platform:** macOS 15+, Swift 6 (strict concurrency), SwiftUI, single main window + menu bar extra + global capture panel
 - **Persistence:** GRDB.swift over SQLite, FTS5 full-text search, append-only migrations ([why](docs/adr/001-persistence-grdb-sqlite.md))
-- **Architecture:** one local SPM package (`KeelKit`) with pure domain, store seam, search, export, analytics targets; views in the app target
+- **Architecture:** one local SPM package (`KeelKit`) with six targets — pure domain, store seam, live GRDB store, search, export, analytics; views in the app target
 - **Privacy:** App Sandbox on, **no network entitlement** — the v1 app is provably incapable of network access; no accounts, no telemetry, ever
 - **Data ownership:** JSON export is the lossless backup format from week 1; Markdown vault export is the escape hatch to Obsidian-compatible plain files

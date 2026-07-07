@@ -65,7 +65,7 @@ Single centered column, max content width 680pt, generous margins. Calm means: *
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │  Tuesday, July 7                                     (title2)│
-│  ◷ 2h 10m tracked · ◎ 1 focus session · 🍂 Fast: day 4       │  ← STATUS LINE
+│  ◎ Goal: finish ch.3 outline · ◷ 2h 10m · 1 session · 🍂 d4  │  ← STATUS LINE
 │  ──────────────────────────────────────────────────────────  │
 │                                                              │
 │  ▶ DOING                                                     │  ← NOW STRIP
@@ -77,7 +77,7 @@ Single centered column, max content width 680pt, generous margins. Calm means: *
 │  ○ Draft chapter 3 outline            Thesis          ~90m   │
 │  ○ Reply to supervisor               Thesis                  │
 │  ○ Book dentist                                              │
-│  ○ Review course pricing page        dbrains    !today  ~30m │
+│  ○ Review course pricing page        dbrains    ⚑Jul 7  ~30m │
 │  ○ Read: Deep Work ch. 4             Reading                 │
 │                                                              │
 │  ▸ Waiting (2)                                               │  ← collapsed
@@ -93,7 +93,7 @@ Block spec:
 | Block | Position | Rules |
 |---|---|---|
 | Date header | top | Date only. No greeting, no quote, no weather. |
-| Status line | under header, one line, 11pt secondary color | Max 4 fragments, each rendered **only if non-trivial today**: time tracked (if >0), focus sessions (if >0), active fast day (if a fast is active, post-MVP), current book (if a reading task isn't already in the list, post-MVP). Text only — no sparklines, no rings, no percentages. Click a fragment → jumps to Time / Deep Work / etc. |
+| Status line | under header, one line, 11pt secondary color | Max 4 fragments, each rendered **only if non-trivial today**, in this order: **today's deep-work goal** (if set at morning plan — the "focus now" anchor, stored on `Day.focusGoal`; click starts a session on it), time tracked (if >0), focus sessions (if >0), active fast day / current book (post-MVP). Text only — no sparklines, no rings, no percentages. Click a fragment → jumps to Deep Work / Time / etc. |
 | Now strip | above list | Exists only when a task is status `doing` (i.e. a timer is running on it). One row, subtle accent-tinted background. If nothing is in progress, this block is absent — not an empty placeholder. |
 | Today list | body, ≥70% of vertical space | Manually ordered (drag, ⌘↑/⌘↓). Completed tasks slide to a dimmed group at bottom, cleared by tomorrow. |
 | Waiting | collapsed disclosure row | Count only; expands inline. |
@@ -127,7 +127,7 @@ Shared row anatomy (36pt height, one density, no setting):
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Selection auto-advances after each triage keystroke, so clearing 10 items is 10 keystrokes. `P` opens an inline project picker (type-ahead); assigning a project moves the task to Anytime within that project unless it was sent to Today. Empty state: large checkmark symbol (24pt) + "Inbox zero." + nothing else.
+Selection auto-advances after each triage keystroke, so clearing 10 items is 10 keystrokes. `P` opens an inline project picker (type-ahead); assigning a project moves the task to Anytime within that project unless it was sent to Today. Inbox's ⌫ is a **true hard delete** — untriaged captures are disposable; everywhere else in the app (daily sweep, Review Later…) ⌫ archives ([03 §1.1](03-data-model.md), [07 Q12](07-open-questions.md)). Empty state: large checkmark symbol (24pt) + "Inbox zero." + nothing else.
 
 **Today** — see 2.1.
 
@@ -158,7 +158,9 @@ Selecting a project shows this in the content column. The test: **10 seconds of 
 │  ▸ Later (3)                                                 │
 │                                                              │
 │  OPEN QUESTIONS                                              │  ← plain checklist,
-│  ? Include the 2024 replication study?                       │    "?" prefix
+│  ? Include the 2024 replication study?                       │    "?" prefix; lines in a
+│                                                              │    pinned "Open questions"
+│                                                              │    project note (auto-created)
 │                                                              │
 │  NOTES & DECISIONS                              All (12) →   │
 │  📝 Supervisor meeting Jul 3 — decided: cut ch. 6            │
@@ -247,6 +249,8 @@ click ↓
 │              [ Save ]  [ Discard ]           │
 ```
 
+After a session ends, the pane and the menu-bar popover both offer **Resume** — a new entry pre-filled with the same task, project, and goal, zero re-typing. That is the "pause" affordance the model deliberately lacks ([03 §1.1](03-data-model.md)); analytics merge adjacent same-task entries (<10 min gap) into one session for averages, so interruptions don't skew the stats.
+
 **Full-screen focus mode: NO.** Cut it. macOS already owns this (system Focus modes, Stage Manager, hiding the dock); an in-app takeover screen is theater that competes with the actual work app (the editor, the IDE, the PDF). The compromise shipped instead: an optional tiny **floating pill** (140×36pt, non-activating panel, draggable, `◎ 00:42 · · ·`), toggled from the menu bar popover, for people who want the timer visible without the menu bar. Even this is post-MVP.
 
 Stats page ("Stats →" from the Deep Work pane): hours/day bar chart for the last 4 weeks, time by project (horizontal bars), avg session length, current streak as plain text ("focused 4 days in a row"). One screen, Swift Charts, no drill-downs.
@@ -284,8 +288,9 @@ Launched from Today's "Evening review →" or ⌘K. Sheet, 640×540.
 │  ─────────────────────────────────────────────────────────  │
 │  ○ Review course pricing page                 dbrains       │
 │                                                             │
-│     [1] Tomorrow   [2] Anytime   [3] Later   [⌫] Delete     │
-│     [⌘⏎] Actually done                                      │
+│     [1] Tomorrow   [2] Anytime   [3] Later   [⌫] Drop       │
+│     [⌘⏎] Actually done            (Drop = archive, not      │
+│                                    delete — see 03 §1.1)    │
 │  ─────────────────────────────────────────────────────────  │
 │  then: Inbox leftovers (2)  →  same keys                    │
 ```
@@ -301,11 +306,11 @@ One item at a time, auto-advance. Unfinished Today tasks first, then Inbox strag
 │                                       [ Finish ⏎ ]      task of Today
 ```
 
-Finish state: "Review done." + tomorrow's list preview for 2 seconds, sheet closes. The Review entity stores the auto-summary + both answers, linked to the day's tasks/sessions/entries automatically.
+Finish state: "Review done." + tomorrow's list preview for 2 seconds, sheet closes. The answers land on the day's `Day` row (`focusPulled`, `tomorrowsFocus`) and `reviewCompletedAt` is stamped — closing the loop for Loop Closure Rate ([03 §1.1](03-data-model.md)). The auto-summary is derived at render time, never stored.
 
 ### 2.8 Quick Capture panel
 
-Global hotkey **⌥Space** (configurable). Non-activating floating `NSPanel`, 560pt wide, centered horizontally, 22% from screen top. System material background (this is one of the few places glass is right — it floats *over* other apps). Does not steal focus from the frontmost app's window ordering; Esc returns you exactly where you were.
+Global hotkey **⌥Space** (configurable; conflicts with Alfred's default and with typing non-breaking space — detected and warned on first run, see [04 §3](04-architecture.md)). Non-activating floating `NSPanel`, 560pt wide, centered horizontally, 22% from screen top. System material background (this is one of the few places glass is right — it floats *over* other apps). Does not steal focus from the frontmost app's window ordering; Esc returns you exactly where you were.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -328,8 +333,8 @@ Global hotkey **⌥Space** (configurable). Non-activating floating `NSPanel`, 56
 
 ### 3.1 Keyboard-first patterns
 
-- **⌘K palette** — scope, in ranked sections: (1) *Actions in context* ("Start deep work on this task", "Move to Later", "Link to project…"), (2) *Go to* (any project, list, note), (3) *Create* ("New note: …" — trailing text becomes the title), (4) *Search results* (full-text across all entities, grouped by type, ⏎ opens). The palette is also the linking tool: select a task, ⌘K, "link", pick target. Every menu-bar command is in it.
-- **List navigation:** ↑/↓ and j/k equivalently. `Space` expand/collapse row. `⏎` edit title. `⌘⏎` complete. `1/2/3` move to Today/Anytime/Later. `⌘⌫` delete. `⌘]` open linked project. `⌘D` starts deep work on the selected task from *any* list.
+- **⌘K palette** — scope, in ranked sections: (1) *Actions in context* ("Start deep work on this task", "Move to Later", "Link to project…"), (2) *Go to* (any project, list, note), (3) *Create* (a synthesized "Create task: <query>" row when nothing matches — ⏎ on it files to Inbox, ⌘⏎ straight to Today, mirroring the capture panel's semantics exactly), (4) *Search results* (full-text across all entities, grouped by type, ⏎ opens). The palette is also the linking tool: select a task, ⌘K, "link", pick target. Every menu-bar command is in it.
+- **List navigation:** ↑/↓ and j/k equivalently. `Space` expand/collapse row. `⏎` edit title. `⌘⏎` complete. `1/2/3` move to Today/Anytime/Later. `⌘⌫` delete. `⌘]` open linked project. `⌘D` starts deep work on the selected task from *any* list — on an `inbox`/`later` task it promotes through `today` first, two legal hops in one gesture ([03 §1.1](03-data-model.md)).
 - **Drag to link:** every row (task, note, session) is a drag source carrying its entity ID. Drop targets: sidebar items (files/assigns), any open detail page's link area (creates relationship), the inspector's Links section, and a note editor (inserts a `[[link]]` at the caret). One drag mechanic everywhere; no special link dialogs.
 
 ### 3.2 Quick-entry syntax
@@ -345,7 +350,7 @@ Works identically in Quick Capture, the ⌘N field, and inline title editing:
 | `~` | time estimate | `~30m ~2h` |
 | `>` (first char) | capture as Note instead of Task | `> idea about spaced repetition` |
 
-**Deliberate cut: no "scheduled-for" date distinct from the deadline.** Scheduling tasks onto future days is over-planning bait and duplicates what morning planning does better; the model has no scheduled-date field ([03](03-data-model.md)). A task with a deadline surfaces in the morning-plan candidates as the date approaches; everything else is picked into Today by hand, daily. `!today` is the one status shortcut. Natural-language dates via a small parser; the parsed result is always echoed as a chip so there's no silent misfiling.
+**Deliberate cut: no "scheduled-for" date distinct from the deadline.** Scheduling tasks onto future days is over-planning bait and duplicates what morning planning does better; the model has no scheduled-date field ([03](03-data-model.md)). The "do this Friday" case is covered by **snooze** (`showAfter`, v1.0): set from the expanded task editor or the sweep, it hides the task from every list until the date, then surfaces it as a morning-plan *candidate* — it hides, it never places; the task still gets picked into Today by hand. A task with a deadline surfaces in the morning-plan candidates as the date approaches. `!today` is the one status shortcut. Natural-language dates via a small parser; the parsed result is always echoed as a chip so there's no silent misfiling.
 
 ### 3.3 Inline linking
 
@@ -369,11 +374,11 @@ Inspector Links section anatomy (same for every entity type):
 
 **Density.** One density. Task rows 36pt, note-list rows 52pt (two lines), 16pt content insets, 680pt max reading width on Today and in the editor. No density setting, no font-size slider (respect system accessibility settings instead).
 
-**Color.** Respect the user's system accent color; use it *only* for selection, links, and the one primary button per screen. Semantic system colors everywhere (`labelColor`, `secondaryLabel`, `separatorColor`, `controlBackgroundColor`) — zero hardcoded hex in app chrome, which makes dark mode free and correct. Eight muted tag/category colors (desaturated, ~60% saturation of system palette). **Red appears exclusively on destructive actions.** Overdue/past-due = amber text + 4pt dot. Status is conveyed by text and small symbols, never by row background fills.
+**Color.** Respect the user's system accent color; use it *only* for selection, links, and the one primary button per screen. Semantic system colors everywhere (`labelColor`, `secondaryLabel`, `separatorColor`, `controlBackgroundColor`) — zero hardcoded hex in app chrome, which makes dark mode free and correct. Six muted **time-category** colors (desaturated, ~60% saturation of system palette) for the Time summary bars; tags render as plain dimmed text chips, never colored (consistent with [02 §5](02-information-architecture.md)'s tag-taxonomy ban). **Red appears exclusively on destructive actions.** Overdue/past-due = amber text + 4pt dot. Status is conveyed by text and small symbols, never by row background fills.
 
 **Liquid Glass / macOS 26 stance: adopt, don't imitate, don't fight.** Use standard SwiftUI components (toolbar, sidebar, `.inspector`, menus, popovers) and inherit the system's glass chrome for free — that's what makes it look 2026-native. Glass belongs on *chrome that floats over content*: toolbar, sidebar, menu bar popover, Quick Capture panel, the floating timer pill. Content areas (lists, editor, project pages) stay fully opaque on standard background colors — text legibility and calm beat translucency. Never apply custom glass/blur materials to content, never tint windows, never rebuild system controls to add branding. The app's identity comes from spacing, restraint, and the icon — not chrome decoration.
 
-**Dark mode.** Automatic via semantic colors. Verify only the eight tag colors and the amber overdue tone against both appearances; everything else is the system's job.
+**Dark mode.** Automatic via semantic colors. Verify only the six category colors and the amber overdue tone against both appearances; everything else is the system's job.
 
 **Empty states.** One 24pt SF Symbol (tertiary color) + one sentence + at most one action, all centered. "Inbox zero." / "No sessions yet — start one when you're ready to focus. [Start]". No illustrations, no mascots, no multi-step onboarding tours (the app teaches itself: hint bars like Inbox's triage keys, dismissible forever with an ✕).
 
@@ -383,10 +388,10 @@ Inspector Links section anatomy (same for every entity type):
 
 ## 5. Anti-patterns — explicitly banned
 
-1. **Badge counts everywhere.** One count exists: Inbox, in the sidebar. No dock badge by default (opt-in, Inbox only). No counts on Today, projects, tags. Counts are anxiety dressed as information.
+1. **Badge counts everywhere.** One *badge* exists: Inbox, in the sidebar. No dock badge by default (opt-in, Inbox only). No badges on Today, projects, tags. Collapsed-disclosure counts — "Waiting (2)", "Someday (4)", "Later (3)" — are exempt: they quantify what's hidden, not what's demanding action. Badges are anxiety dressed as information.
 2. **Red overdue shaming.** No red dates, no "OVERDUE (7)" headers, no piling overdue items atop Today. An overdue task is a scheduling mistake to fix in review, not a moral failure. Amber dot, and the daily sweep is the built-in fix.
 3. **Gamification noise.** No points, levels, confetti, flames, achievement toasts. The permitted dopamine budget: Things-grade checkbox completion animation (~200ms) and plain-text streaks on the Deep Work stats page ("4 days in a row"). Streaks are reported, never threatened ("don't break it!" framing banned).
-4. **Notification nagging.** Zero notifications by default. Opt-in: deadline-day reminder and evening-review reminder. Nothing else, ever. A tool you must silence is a tool you delete.
+4. **Notification nagging.** Zero notifications by default. Opt-in: deadline-day reminder, evening-review reminder, timer-target reached. Nothing else, ever. A tool you must silence is a tool you delete.
 5. **Dashboard-as-cockpit.** No chart on Today, no "productivity score", no weekly graphs outside the two stats pages. Analytics you see daily become a game you play instead of working.
 6. **Modal edit dialogs.** Everything edits in place. Sheets are reserved for rituals with a beginning and end (review, end-of-session).
 7. **Settings sprawl.** MVP settings fit one window, no tabs: hotkey, sidebar section toggles, notification opt-ins, login item, data folder/export. Every proposed preference must first try to be a single good default.

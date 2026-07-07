@@ -65,7 +65,7 @@ Total system overhead budget: **≤15 min/day + ≤30 min/week.** Everything bel
 1. **App:** on first open, presents a *candidate* Today list: yesterday's unfinished Today items, tasks with deadlines ≤48h, anything flagged in the last weekly review, plus current inbox count.
 2. **Human:** promotes 3–5 tasks to Today (soft cap: the app warns past 5 — Andreessen's daily list works because it's short). Demotes the rest back to Anytime/Later with one keystroke each.
 3. **Human:** names the day's single deep-work goal (one line, one project).
-4. **App:** locks Today onto this plan. Done. No time-blocking, no scheduling — that's calendar territory and over-planning bait.
+4. **App:** stamps the day as opened and planned (`Day.planConfirmedAt` — the first half of Loop Closure Rate) and locks Today onto this plan. Done. No time-blocking, no scheduling — that's calendar territory and over-planning bait.
 
 ### 3.2 Frictionless capture — under 5 seconds, from anywhere
 
@@ -82,10 +82,10 @@ Total system overhead budget: **≤15 min/day + ≤30 min/week.** Everything bel
 4. **Human:** ends session. **App:** asks exactly three things — focus rating (1–5), energy (1–5), optional one-line note. Fifteen seconds, skippable.
 5. **App:** silently accrues the time entry, project totals, streaks, and analytics. The human never files anything.
 
-### 3.4 End-of-day shutdown review — 3–10 minutes
+### 3.4 End-of-day shutdown review — 3 minutes
 
 1. **App:** presents the day: completed tasks (visible wins first), deep-work sessions and time by category, unfinished Today items, inbox contents.
-2. **Human:** disposes every unfinished Today item — tomorrow / back to Anytime / Later / kill. No item may silently carry over; silent carryover is how graveyards start.
+2. **Human:** disposes every unfinished Today item — tomorrow / back to Anytime / Later / drop (archive). No item may silently carry over; silent carryover is how graveyards start.
 3. **Human:** triages inbox to zero — each item becomes a task, a note, or trash in one keystroke. (Two minutes if capture volume is sane.)
 4. **App:** asks two fixed questions — what pulled my focus? tomorrow's #1 thing? — one line each. (The longer question battery belongs to the weekly review; a daily review that takes ten minutes dies by week two.)
 5. **App:** marks the day *closed* — the state that feeds Loop Closure Rate — and pre-seeds tomorrow's morning plan.
