@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcscmblueprint
+*.xccheckout
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Archives & profiling
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+*.trace
+
+# Environment / local
+*.local
+.env
