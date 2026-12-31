@@ -10,6 +10,10 @@ A calm, local-first macOS app that runs one person's working life as a single sy
 
 An execution engine with a memory. Tasks, projects, notes, reading, and focus time live in one data graph, so "what should I do right now?" and "is my time going where I said it should?" are answerable in one screen, offline, in under two seconds. It is not another todo app: it is the connective tissue between deciding, doing, learning, and reflecting — built native for macOS in Swift, with all data in a plain SQLite file on your machine.
 
+## Click dummy
+
+Open [prototype/klickdummy.html](prototype/klickdummy.html) in a browser to click through one example day (German): plan, capture, focus, shut down, compare the week. It is a throwaway prototype for judging the idea, not app code.
+
 ## Documents
 
 | Doc | Contents |
